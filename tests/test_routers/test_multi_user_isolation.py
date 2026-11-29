@@ -27,13 +27,11 @@ def test_second_user_cannot_update_first_users_transaction(
     response = client.patch(
         f"/transactions/{transaction.id}",
         headers=seed_second_user_with_data["headers"],
-        json=transaction_payload(
-            transaction.category_id,
-            description="Changed by another user",
-        ),
+        json={"description": "Changed by another user"},
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "Transaction not found"
     read_response = client.get(f"/transactions/{transaction.id}", headers=auth_headers)
     assert read_response.status_code == status.HTTP_200_OK
     assert read_response.json()["description"] == original_description
@@ -46,6 +44,7 @@ def test_second_user_cannot_delete_first_users_transaction(
     seed_transactions,
 ):
     transaction = seed_transactions["all"][0]
+    original_description = transaction.description
 
     response = client.delete(
         f"/transactions/{transaction.id}",
@@ -53,8 +52,10 @@ def test_second_user_cannot_delete_first_users_transaction(
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "Transaction not found"
     read_response = client.get(f"/transactions/{transaction.id}", headers=auth_headers)
     assert read_response.status_code == status.HTTP_200_OK
+    assert read_response.json()["description"] == original_description
 
 
 def test_second_user_cannot_update_first_users_category(
@@ -73,6 +74,7 @@ def test_second_user_cannot_update_first_users_category(
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "Category not found"
     read_response = client.get(f"/categories/{category.id}", headers=auth_headers)
     assert read_response.status_code == status.HTTP_200_OK
     assert read_response.json()["name"] == original_name
@@ -85,6 +87,7 @@ def test_second_user_cannot_delete_first_users_category(
     seed_categories,
 ):
     category = seed_categories[0]
+    original_name = category.name
 
     response = client.delete(
         f"/categories/{category.id}",
@@ -92,8 +95,10 @@ def test_second_user_cannot_delete_first_users_category(
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "Category not found"
     read_response = client.get(f"/categories/{category.id}", headers=auth_headers)
     assert read_response.status_code == status.HTTP_200_OK
+    assert read_response.json()["name"] == original_name
 
 
 def test_second_user_cannot_update_first_users_starting_balance(
@@ -113,6 +118,7 @@ def test_second_user_cannot_update_first_users_starting_balance(
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "Record not found"
     read_response = client.get(f"/starting-balances/{starting_balance.id}", headers=auth_headers)
     assert read_response.status_code == status.HTTP_200_OK
     assert float(read_response.json()["cash_balance"]) == float(original_cash_balance)
@@ -126,6 +132,8 @@ def test_second_user_cannot_delete_first_users_starting_balance(
     seed_starting_balances,
 ):
     starting_balance = seed_starting_balances[0]
+    original_cash_balance = starting_balance.cash_balance
+    original_upi_balance = starting_balance.upi_balance
 
     response = client.delete(
         f"/starting-balances/{starting_balance.id}",
@@ -133,22 +141,27 @@ def test_second_user_cannot_delete_first_users_starting_balance(
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "Record not found"
     read_response = client.get(f"/starting-balances/{starting_balance.id}", headers=auth_headers)
     assert read_response.status_code == status.HTTP_200_OK
+    assert float(read_response.json()["cash_balance"]) == float(original_cash_balance)
+    assert float(read_response.json()["upi_balance"]) == float(original_upi_balance)
 
 
 @pytest.mark.parametrize(
-    ("resource", "path"),
+    ("resource", "path", "detail"),
     [
-        ("transaction", "/transactions/{}"),
-        ("category", "/categories/{}"),
-        ("starting_balance", "/starting-balances/{}"),
+        ("transaction", "/transactions/{}", "Transaction not found"),
+        ("category", "/categories/{}", "Category not found"),
+        ("starting_balance", "/starting-balances/{}", "No record found"),
     ],
 )
 def test_second_user_cannot_read_first_users_resources(
     resource,
     path,
+    detail,
     client,
+    auth_headers,
     seed_second_user_with_data,
     seed_transactions,
     seed_categories,
@@ -166,6 +179,42 @@ def test_second_user_cannot_read_first_users_resources(
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == detail
+
+    read_response = client.get(path.format(resource_ids[resource]), headers=auth_headers)
+    assert read_response.status_code == status.HTTP_200_OK
+    if resource == "transaction":
+        assert read_response.json()["description"] == seed_transactions["all"][0].description
+    elif resource == "category":
+        assert read_response.json()["name"] == seed_categories[0].name
+    else:
+        assert float(read_response.json()["cash_balance"]) == float(
+            seed_starting_balances[0].cash_balance
+        )
+        assert float(read_response.json()["upi_balance"]) == float(
+            seed_starting_balances[0].upi_balance
+        )
+
+
+def test_second_user_cannot_read_first_users_starting_balance_by_month(
+    client,
+    auth_headers,
+    seed_second_user_with_data,
+    seed_starting_balances,
+):
+    starting_balance = seed_starting_balances[0]
+    original_cash_balance = starting_balance.cash_balance
+    original_upi_balance = starting_balance.upi_balance
+    path = f"/starting-balances/{starting_balance.month.year}/{starting_balance.month.month}"
+
+    response = client.get(path, headers=seed_second_user_with_data["headers"])
+
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "No record found"
+    read_response = client.get(path, headers=auth_headers)
+    assert read_response.status_code == status.HTTP_200_OK
+    assert float(read_response.json()["cash_balance"]) == float(original_cash_balance)
+    assert float(read_response.json()["upi_balance"]) == float(original_upi_balance)
 
 
 @pytest.mark.parametrize(
@@ -241,6 +290,7 @@ def test_second_user_cannot_update_transaction_with_first_users_category(
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == "Category not found"
     read_response = client.get(
         f"/transactions/{transaction.id}",
         headers=seed_second_user_with_data["headers"],
