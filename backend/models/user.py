@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from argon2 import PasswordHasher
-from sqlalchemy import CheckConstraint, DateTime, String, func
+from sqlalchemy import DateTime, String, func
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from ..database import Base

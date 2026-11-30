@@ -14,8 +14,6 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register_user(req: RegisterRequest, db: Session = Depends(get_db)):
-    user = db.query(User).first()
-
     user = User(username=req.username, password=req.password)
     db.add(user)
     db.flush()

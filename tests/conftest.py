@@ -51,7 +51,7 @@ def client(db_session):
 
 @pytest.fixture(scope="function")
 def seed_user(db_session):
-    test_user = User(username="test", password="test1234", role="ADMIN")
+    test_user = User(username="test", password="test1234")
     db_session.add(test_user)
     db_session.commit()
     db_session.refresh(test_user)
@@ -59,12 +59,11 @@ def seed_user(db_session):
     return {
         "id": test_user.id,
         "username": test_user.username,
-        "role": test_user.role
     }
 
 @pytest.fixture(scope="function")
 def seed_second_user_with_data(db_session):
-    other_user = User(username="test2", password="test1234", role="ADMIN")
+    other_user = User(username="test2", password="test1234")
     db_session.add(other_user)
     db_session.commit()
     db_session.refresh(other_user)
@@ -96,7 +95,7 @@ def seed_second_user_with_data(db_session):
     db_session.refresh(other_user)
     db_session.refresh(other_txn)
 
-    data = {"sub": other_user.username, "role": other_user.role}
+    data = {"sub": other_user.username}
     token = create_access_token(data)
 
     return {
@@ -111,7 +110,7 @@ def seed_second_user_with_data(db_session):
 @pytest.fixture(scope="function")
 def auth_headers(seed_user):
 
-    data = {"sub": seed_user["username"], "role": seed_user["role"]}
+    data = {"sub": seed_user["username"]}
 
     token = create_access_token(data)
 
