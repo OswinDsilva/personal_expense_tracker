@@ -15,7 +15,6 @@ security = HTTPBearer()
 """
 data = {
     "sub" : username,
-    "role" : user_role
 }
 """
 

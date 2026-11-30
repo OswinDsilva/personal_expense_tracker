@@ -13,20 +13,13 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     _pwd_hasher = PasswordHasher()
 
-    __table_args__ = (CheckConstraint("role IN ('ADMIN', 'GUEST')", name="chk_role"),)
-
     @validates("username")
     def normalize_username(self, key, value):
         return value.lower() if value else value
-
-    @validates("role")
-    def normalize_role(self, key, value):
-        return value.upper() if value else value
 
     @property
     def password(self):
@@ -41,5 +34,5 @@ class User(Base):
 
     def __repr__(self):
         return (
-            f"<{self.__class__.__name__}(id={self.id}, username={self.username}, role={self.role})>"
+            f"<{self.__class__.__name__}(id={self.id}, username={self.username})>"
         )

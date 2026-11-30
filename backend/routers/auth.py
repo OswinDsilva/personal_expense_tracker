@@ -16,7 +16,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 def register_user(req: RegisterRequest, db: Session = Depends(get_db)):
     user = db.query(User).first()
 
-    user = User(username=req.username, password=req.password, role="ADMIN")
+    user = User(username=req.username, password=req.password)
     db.add(user)
     db.flush()
 
@@ -32,7 +32,7 @@ def register_user(req: RegisterRequest, db: Session = Depends(get_db)):
 
     db.refresh(user)
 
-    token = create_access_token({"sub": user.username, "role": user.role})
+    token = create_access_token({"sub": user.username})
 
     return TokenResponse(
         access_token=token, token_type="bearer", user=UserResponse.model_validate(user)
@@ -41,7 +41,7 @@ def register_user(req: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=TokenResponse)
 def login_user(req: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.username == req.username).first()
+    user = db.query(User).filter(User.username == (req.username).lower()).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     try:
@@ -49,7 +49,7 @@ def login_user(req: LoginRequest, db: Session = Depends(get_db)):
     except VerifyMismatchError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
-    token = create_access_token({"sub": user.username, "role": user.role})
+    token = create_access_token({"sub": user.username})
 
     return TokenResponse(
         access_token=token, token_type="bearer", user=UserResponse.model_validate(user)
